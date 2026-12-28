@@ -65,3 +65,45 @@ def test_zero_width_characters_are_counted_per_message():
 )
 def test_marks_added_by_whatsapp_are_ignored(text):
     assert scan_chat(text) == []
+
+
+FAMILY = "\U0001f468\u200d\U0001f469\u200d\U0001f467\u200d\U0001f466"
+ENGLAND = "\U0001f3f4" + as_tags("gbeng") + "\U000e007f"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        FAMILY * 5,
+        "\u2764\ufe0f\u200d\U0001f525" * 10,
+        "\U0001f469\U0001f3fd\u200d\U0001f4bb" * 10,
+        ENGLAND * 3,
+        "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 " * 10,
+        "\u0915\u094d\u200d\u0937 " * 10,
+        "\u0d28\u0d4d\u200d " * 10,
+        "\u1781\u17d2\u1798\u17c2\u179a\u200b" * 10,
+    ],
+    ids=[
+        "family emoji",
+        "heart on fire",
+        "skin tone emoji",
+        "flag of England",
+        "Persian",
+        "Hindi",
+        "Malayalam",
+        "Khmer word breaks",
+    ],
+)
+def test_normal_emoji_and_scripts_raise_nothing(text):
+    assert scan_chat(PREFIX + text) == []
+
+
+def test_message_hidden_inside_a_flag_is_still_found():
+    [finding] = scan_chat(f"{PREFIX}\U0001f3f4{as_tags('not_scam')}\U000e007f")
+    assert (finding.severity, finding.text) == ("alert", "not_scam")
+
+
+@pytest.mark.parametrize("before", ["\u0645", "\U0001f468", "a"], ids=["Persian", "emoji", "Latin"])
+def test_a_run_of_joiners_is_never_normal(before):
+    [finding] = scan_chat(PREFIX + before + "\u200c\u200d" * 6)
+    assert finding.severity == "alert"
