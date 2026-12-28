@@ -1,0 +1,176 @@
+"""Find text in a PDF that a parser can read but a person cannot see.
+
+Each page is drawn with and without its text. A character whose pixels do not
+change is not visible, whatever trick was used to hide it.
+"""
+
+import ctypes
+import math
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+import numpy as np
+import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
+
+from noctorook.models import Finding
+
+RENDER_SCALE = 2  # 144 dpi, 1x loses thin strokes on 6pt text
+MIN_CONTRAST = 24  # out of 255, below this it reads as blank paper
+MIN_RUN = 4  # shorter runs are nearly always kerning noise
+TINY_PT = 3.0
+
+INVISIBLE = "text that does not show on the page"
+TINY = f"text smaller than {TINY_PT:g} points"
+
+Box = tuple[float, float, float, float]
+
+
+@dataclass(frozen=True)
+class Char:
+    text: str
+    box: Box  # left, bottom, right, top in page units
+    size: float
+
+
+def scan_pages(document: pdfium.PdfDocument) -> list[Finding]:
+    return [f for number, page in enumerate(document, 1) for f in _scan_page(page, number)]
+
+
+def _scan_page(page: pdfium.PdfPage, number: int) -> Iterator[Finding]:
+    objects = {_address(o.raw): o for o in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_TEXT])}
+    if not objects:
+        return
+    chars = _read_chars(page.get_textpage())
+    full = _pixels(page)
+
+    # Cheap pass: drop all text at once and see which characters leave no gap.
+    base = _difference(page, full, list(objects.values()))
+    diffs = {}
+
+    # Overlapping text can hide behind its neighbour, so test those separately.
+    owners = [owner for owner in chars if owner in objects]
+    for group in _overlap_groups(np.array([_bounds(chars[owner]) for owner in owners])):
+        members = [owners[i] for i in group]
+        diff = _difference(page, full, [objects[owner] for owner in members])
+        diffs.update(dict.fromkeys(members, diff))
+
+    for owner, letters in chars.items():
+        for reason, text in _hidden_runs(page, letters, diffs.get(owner, base)):
+            if len("".join(text.split())) >= MIN_RUN:
+                yield Finding(f"page {number}", reason, "alert", text)
+
+
+def _pixels(page: pdfium.PdfPage) -> np.ndarray:
+    image = page.render(scale=RENDER_SCALE).to_pil().convert("RGB")
+    return np.asarray(image).astype(np.int16)  # uint8 would wrap on subtraction
+
+
+def _difference(page: pdfium.PdfPage, full: np.ndarray, objects: list) -> np.ndarray:
+    """How much each pixel changes when these objects are switched off."""
+    for obj in objects:
+        pdfium_c.FPDFPageObj_SetIsActive(obj.raw, False)
+    without = _pixels(page)
+    for obj in objects:
+        pdfium_c.FPDFPageObj_SetIsActive(obj.raw, True)
+    return np.abs(full - without).max(axis=2)
+
+
+def _address(raw) -> int | None:
+    return ctypes.cast(raw, ctypes.c_void_p).value
+
+
+def _read_chars(textpage: pdfium.PdfTextPage) -> dict[int | None, list[Char]]:
+    """Group characters by the text object that drew them."""
+    by_object: dict[int | None, list[Char]] = {}
+    for i in range(textpage.count_chars()):
+        owner = _address(pdfium_c.FPDFText_GetTextObject(textpage.raw, i))
+        text = chr(pdfium_c.FPDFText_GetUnicode(textpage.raw, i))
+        by_object.setdefault(owner, []).append(
+            Char(text, textpage.get_charbox(i), _drawn_size(textpage, i))
+        )
+    return by_object
+
+
+def _drawn_size(textpage: pdfium.PdfTextPage, index: int) -> float:
+    """Many programs store a 1 point font and scale it up, so the font size alone misleads."""
+    size = pdfium_c.FPDFText_GetFontSize(textpage.raw, index)
+    matrix = pdfium_c.FS_MATRIX()
+    if not pdfium_c.FPDFText_GetMatrix(textpage.raw, index, matrix):
+        return size
+    return size * math.hypot(matrix.c, matrix.d)
+
+
+def _bounds(chars: list[Char]) -> Box:
+    # The object's own bounds would be wrong inside a form, which has its own coordinates.
+    lefts, bottoms, rights, tops = zip(*(char.box for char in chars), strict=True)
+    return min(lefts), min(bottoms), max(rights), max(tops)
+
+
+def _overlap_groups(bounds: np.ndarray) -> list[set[int]]:
+    """Split overlapping objects into groups where no two members touch."""
+    groups: list[set[int]] = []
+    for i, box in enumerate(bounds):
+        hit = (
+            (bounds[:, 0] < box[2] - 0.5)
+            & (bounds[:, 2] > box[0] + 0.5)
+            & (bounds[:, 1] < box[3] - 0.5)
+            & (bounds[:, 3] > box[1] + 0.5)
+        )
+        hit[i] = False
+        if not hit.any():
+            continue
+        neighbours = set(np.flatnonzero(hit))
+        for group in groups:
+            if not group & neighbours:
+                group.add(i)
+                break
+        else:
+            groups.append({i})
+    return groups
+
+
+def _hidden_runs(
+    page: pdfium.PdfPage, chars: list[Char], diff: np.ndarray
+) -> Iterator[tuple[str, str]]:
+    """Yield (reason, text) for each stretch a reader would miss."""
+    reason, buffer = None, ""
+    for char in chars:
+        if char.text.isspace():
+            buffer += char.text if reason else ""
+            continue
+        if not _changed(diff, _device_box(page, char.box, diff.shape)):
+            now = INVISIBLE
+        else:
+            now = TINY if char.size < TINY_PT else None
+        if now != reason:
+            if reason:
+                yield reason, buffer.strip()
+            reason, buffer = now, ""
+        if reason:
+            buffer += char.text
+    if reason:
+        yield reason, buffer.strip()
+
+
+def _device_box(page: pdfium.PdfPage, box: Box, shape: tuple[int, int]) -> tuple[int, ...]:
+    """Map a page box to pixels. PDFium handles rotation and crop offsets."""
+    rows, cols = shape
+    left, bottom, right, top = box
+    xs, ys = [], []
+    for x, y in ((left, bottom), (right, top)):
+        px, py = ctypes.c_int(), ctypes.c_int()
+        pdfium_c.FPDF_PageToDevice(page.raw, 0, 0, cols, rows, 0, x, y, px, py)
+        xs.append(px.value)
+        ys.append(py.value)
+    return (
+        max(0, min(xs) - 1),
+        max(0, min(ys) - 1),
+        min(cols, max(xs) + 2),
+        min(rows, max(ys) + 2),
+    )
+
+
+def _changed(diff: np.ndarray, box: tuple[int, ...]) -> bool:
+    x0, y0, x1, y1 = box
+    return x1 > x0 and y1 > y0 and diff[y0:y1, x0:x1].max() >= MIN_CONTRAST
