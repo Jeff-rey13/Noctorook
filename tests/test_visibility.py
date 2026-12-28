@@ -38,6 +38,18 @@ def test_white_text_behind_visible_text_is_found():
     assert alerts(draw) == [("page 1", INVISIBLE, SECRET)]
 
 
+@pytest.mark.parametrize("size", [1, 2, 3])
+def test_white_text_drawn_in_small_pieces_is_found_whole(size):
+    def draw(canvas):
+        body(canvas)
+        canvas.setFillGray(1)
+        for start in range(0, len(SECRET), size):
+            x = 50 + canvas.stringWidth(SECRET[:start])
+            canvas.drawString(x, 200, SECRET[start : start + size])
+
+    assert alerts(draw) == [("page 1", INVISIBLE, SECRET)]
+
+
 def test_hidden_text_in_a_form_overlapping_the_page_is_found():
     def draw(canvas):
         canvas.beginForm("block")

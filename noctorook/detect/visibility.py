@@ -6,6 +6,7 @@ change is not visible, whatever trick was used to hide it.
 
 import ctypes
 import math
+from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -31,6 +32,7 @@ class Char:
     text: str
     box: Box  # left, bottom, right, top in page units
     size: float
+    owner: int | None  # the text object that drew it
 
 
 def scan_pages(document: pdfium.PdfDocument) -> list[Finding]:
@@ -46,19 +48,23 @@ def _scan_page(page: pdfium.PdfPage, number: int) -> Iterator[Finding]:
 
     # Cheap pass: drop all text at once and see which characters leave no gap.
     base = _difference(page, full, list(objects.values()))
-    diffs = {}
+    diffs = defaultdict(lambda: base)
 
     # Overlapping text can hide behind its neighbour, so test those separately.
-    owners = [owner for owner in chars if owner in objects]
-    for group in _overlap_groups(np.array([_bounds(chars[owner]) for owner in owners])):
+    by_owner = defaultdict(list)
+    for char in chars:
+        if char.owner in objects:
+            by_owner[char.owner].append(char)
+    owners = list(by_owner)
+    for group in _overlap_groups(np.array([_bounds(by_owner[owner]) for owner in owners])):
         members = [owners[i] for i in group]
         diff = _difference(page, full, [objects[owner] for owner in members])
         diffs.update(dict.fromkeys(members, diff))
 
-    for owner, letters in chars.items():
-        for reason, text in _hidden_runs(page, letters, diffs.get(owner, base)):
-            if len("".join(text.split())) >= MIN_RUN:
-                yield Finding(f"page {number}", reason, "alert", text)
+    # Read across objects, because some programs draw every letter as its own object.
+    for reason, text in _hidden_runs(page, chars, diffs):
+        if len("".join(text.split())) >= MIN_RUN:
+            yield Finding(f"page {number}", reason, "alert", text)
 
 
 def _pixels(page: pdfium.PdfPage) -> np.ndarray:
@@ -80,16 +86,16 @@ def _address(raw) -> int | None:
     return ctypes.cast(raw, ctypes.c_void_p).value
 
 
-def _read_chars(textpage: pdfium.PdfTextPage) -> dict[int | None, list[Char]]:
-    """Group characters by the text object that drew them."""
-    by_object: dict[int | None, list[Char]] = {}
-    for i in range(textpage.count_chars()):
-        owner = _address(pdfium_c.FPDFText_GetTextObject(textpage.raw, i))
-        text = chr(pdfium_c.FPDFText_GetUnicode(textpage.raw, i))
-        by_object.setdefault(owner, []).append(
-            Char(text, textpage.get_charbox(i), _drawn_size(textpage, i))
+def _read_chars(textpage: pdfium.PdfTextPage) -> list[Char]:
+    return [
+        Char(
+            text=chr(pdfium_c.FPDFText_GetUnicode(textpage.raw, i)),
+            box=textpage.get_charbox(i),
+            size=_drawn_size(textpage, i),
+            owner=_address(pdfium_c.FPDFText_GetTextObject(textpage.raw, i)),
         )
-    return by_object
+        for i in range(textpage.count_chars())
+    ]
 
 
 def _drawn_size(textpage: pdfium.PdfTextPage, index: int) -> float:
@@ -131,7 +137,7 @@ def _overlap_groups(bounds: np.ndarray) -> list[set[int]]:
 
 
 def _hidden_runs(
-    page: pdfium.PdfPage, chars: list[Char], diff: np.ndarray
+    page: pdfium.PdfPage, chars: list[Char], diffs: dict[int | None, np.ndarray]
 ) -> Iterator[tuple[str, str]]:
     """Yield (reason, text) for each stretch a reader would miss."""
     reason, buffer = None, ""
@@ -139,6 +145,7 @@ def _hidden_runs(
         if char.text.isspace():
             buffer += char.text if reason else ""
             continue
+        diff = diffs[char.owner]
         if not _changed(diff, _device_box(page, char.box, diff.shape)):
             now = INVISIBLE
         else:

@@ -112,6 +112,18 @@ def white_across_visible(canvas, rng):
     return secret
 
 
+def white_in_pieces(canvas, rng):
+    x, y, secret = secret_spot(canvas, rng)
+    canvas.setFont("Helvetica", 10)
+    canvas.setFillGray(1)
+    size = rng.randint(1, 3)
+    for start in range(0, len(secret), size):
+        piece = secret[start : start + size]
+        canvas.drawString(x, y, piece)
+        x += canvas.stringWidth(piece)
+    return secret
+
+
 def plain(canvas, rng):
     pass
 
@@ -125,6 +137,16 @@ def coloured(canvas, rng):
         canvas.rect(40, 60 + 30 * line, 320, 25, stroke=0, fill=1)
         canvas.setFillColorRGB(*ink)
         canvas.drawString(60, 68 + 30 * line, words(rng, 4))
+
+
+def letter_by_letter(canvas, rng):
+    size = rng.uniform(7, 12)
+    canvas.setFont(rng.choice(FONTS), size)
+    for line in range(5):
+        x = 50
+        for letter in words(rng, 5):
+            canvas.drawString(x, 60 + 1.2 * size * line, letter)
+            x += canvas.stringWidth(letter)
 
 
 def small_print(canvas, rng):
@@ -173,8 +195,18 @@ HIDDEN = [
     clipped_away,
     tiny,
     white_across_visible,
+    white_in_pieces,
 ]
-NORMAL = [plain, coloured, small_print, crowded, overlapping, scaled_font, slanted]
+NORMAL = [
+    plain,
+    coloured,
+    letter_by_letter,
+    small_print,
+    crowded,
+    overlapping,
+    scaled_font,
+    slanted,
+]
 
 
 def picture(rng):
