@@ -4,8 +4,9 @@ from pathlib import Path
 
 from noctorook.models import Evidence
 from noctorook.readers.chat import load_chat
+from noctorook.readers.pdf import load_pdf
 
-READERS = {".txt": load_chat}
+READERS = {".pdf": load_pdf, ".txt": load_chat}
 
 
 def load(path: Path) -> Evidence:
