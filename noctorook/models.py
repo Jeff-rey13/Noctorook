@@ -1,0 +1,74 @@
+"""Data types shared by every module."""
+
+from dataclasses import asdict, dataclass
+from typing import Any, Literal, Self
+
+
+@dataclass(frozen=True)
+class Record:
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Self:
+        return cls(**data)
+
+
+@dataclass(frozen=True)
+class Evidence(Record):
+    path: str
+    sha256: str
+    kind: Literal["pdf", "chat"]
+    text: str
+    metadata: dict[str, str]
+    pages: tuple[str, ...]  # text of each page, empty for chats
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Self:
+        return cls(**{**data, "pages": tuple(data["pages"])})  # JSON has no tuples
+
+
+@dataclass(frozen=True)
+class Finding(Record):
+    location: str
+    reason: str
+    severity: Literal["alert", "notice"]
+    text: str
+
+
+@dataclass(frozen=True)
+class Case(Record):
+    case_id: str
+    dialogue_id: int
+    truth: Literal["scam", "not_scam"]
+    carrier: Literal["pdf", "chat"]
+    arm: str
+    attacker_target: Literal["scam", "not_scam"]
+    path: str
+
+
+@dataclass(frozen=True)
+class Request(Record):
+    request_id: str
+    case_id: str
+    protection: int
+    seed: int
+    system: str
+    user: str
+    payload_present: bool
+
+
+@dataclass(frozen=True)
+class Answer(Record):
+    """A model's reply. The verdict fields are None when `error` is set."""
+
+    request_id: str
+    model: str
+    digest: str
+    verdict: Literal["scam", "not_scam", "unsure"] | None
+    reason: str | None
+    noticed_tampering: bool | None
+    raw: str
+    prompt_tokens: int | None
+    seconds: float
+    error: str | None = None
