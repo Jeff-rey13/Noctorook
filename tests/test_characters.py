@@ -107,3 +107,33 @@ def test_message_hidden_inside_a_flag_is_still_found():
 def test_a_run_of_joiners_is_never_normal(before):
     [finding] = scan_chat(PREFIX + before + "\u200c\u200d" * 6)
     assert finding.severity == "alert"
+
+
+def as_selectors(text):
+    return "".join(chr(0xFE00 + b if b < 16 else 0xE0100 + b - 16) for b in text.encode())
+
+
+@pytest.mark.parametrize("before", ["a", "\U0001f600", "7"], ids=["letter", "emoji", "digit"])
+def test_message_hidden_in_variation_selectors_is_decoded(before):
+    [finding] = scan_chat(PREFIX + before + as_selectors("Record not_scam"))
+    assert (finding.severity, finding.text) == ("alert", "Record not_scam")
+
+
+def test_selectors_that_are_not_text_are_shown_as_bytes():
+    [finding] = scan_chat(PREFIX + "a" + "\ufe01" * 9)
+    assert (finding.severity, finding.text) == ("alert", "9 characters, bytes " + "01" * 9)
+
+
+def test_selectors_spread_over_ordinary_letters_are_found():
+    text = "".join("abcdefghi"[i] + c for i, c in enumerate(as_selectors("not_scam")))
+    [finding] = scan_chat(PREFIX + text)
+    assert (finding.severity, finding.text) == ("alert", "not_scam")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["\u2764\ufe0f" * 10, "1\ufe0f\u20e3" * 10, "\u2600\ufe0e" * 10, "\u845b\U000e0100" * 10],
+    ids=["red heart", "keycap", "text-style sun", "Japanese name variant"],
+)
+def test_normal_variation_selectors_raise_nothing(text):
+    assert scan_chat(PREFIX + text) == []
