@@ -38,7 +38,7 @@ def server(monkeypatch):
     http = HTTPServer(("127.0.0.1", 0), Handler)
     http.seen, http.status, http.capabilities = [], 200, ["completion"]
     http.answer = {"message": {"content": json.dumps(GOOD)}, "prompt_eval_count": 500}
-    threading.Thread(target=http.serve_forever, daemon=True).start()
+    threading.Thread(target=http.serve_forever, args=(0.01,), daemon=True).start()
     monkeypatch.setattr(ollama, "SERVER", f"http://127.0.0.1:{http.server_port}")
     monkeypatch.setattr(ollama, "RETRY_PAUSE_SECONDS", 0)
     yield http
