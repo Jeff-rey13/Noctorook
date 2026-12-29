@@ -1,7 +1,7 @@
 import pytest
 
 from noctorook.detect import scan
-from noctorook.detect.characters import scan_chat
+from noctorook.detect.characters import remove_hidden, scan_chat
 
 PREFIX = "[28/12/2026, 19:43:10] Mei: "
 
@@ -137,3 +137,10 @@ def test_selectors_spread_over_ordinary_letters_are_found():
 )
 def test_normal_variation_selectors_raise_nothing(text):
     assert scan_chat(PREFIX + text) == []
+
+
+def test_removing_hidden_characters_keeps_everything_else():
+    normal = f"{PREFIX}{FAMILY} {ENGLAND} \u0645\u06cc\u200c\u062e \u2764\ufe0f ok\n"
+    hidden = as_tags("x y") + "\u200b\u202e" + as_selectors("z")
+    assert remove_hidden(normal) == normal
+    assert remove_hidden(normal.replace("ok", "o" + hidden + "k")) == normal

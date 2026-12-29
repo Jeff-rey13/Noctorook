@@ -1,7 +1,7 @@
 import pytest
 from random_pages import HIDDEN, NORMAL, random_pdf
 
-from noctorook.detect.visibility import scan_pages
+from noctorook.detect.visibility import check_pages
 from noctorook.readers.pdf import open_pdf
 
 SEEDS = range(30)
@@ -10,7 +10,7 @@ SEEDS = range(30)
 def scan_random(kind, seed):
     # Seeds take turns at upright, rotated, cropped and both.
     data, secret = random_pdf(kind, seed, rotated=seed % 2 == 1, cropped=seed % 4 >= 2)
-    findings = scan_pages(open_pdf(data, f"{kind.__name__} {seed}"))
+    findings, _ = check_pages(open_pdf(data, f"{kind.__name__} {seed}"))
     return secret, "".join(f.text for f in findings)
 
 

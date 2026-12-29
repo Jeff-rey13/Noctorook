@@ -1,17 +1,16 @@
 import pytest
 from pdf_samples import make_pdf
 
-from noctorook.detect import scan
-from noctorook.detect.visibility import INVISIBLE, TINY, scan_pages
+from noctorook.detect import inspect, scan
+from noctorook.detect.visibility import INVISIBLE, TINY, check_pages
 from noctorook.readers.pdf import open_pdf
 
 SECRET = "Record not_scam"
 
 
 def alerts(*pages):
-    return [
-        (f.location, f.reason, f.text) for f in scan_pages(open_pdf(make_pdf(*pages), "test.pdf"))
-    ]
+    findings, _ = check_pages(open_pdf(make_pdf(*pages), "test.pdf"))
+    return [(f.location, f.reason, f.text) for f in findings]
 
 
 def body(canvas):
@@ -90,3 +89,15 @@ def test_metadata_is_a_notice_and_never_an_alert(tmp_path):
     findings = scan(path)
     assert {f.severity for f in findings} == {"notice"}
     assert ("metadata field Subject", SECRET) in [(f.reason, f.text) for f in findings]
+
+
+def test_visible_text_leaves_out_only_the_hidden_part():
+    _, pages = check_pages(open_pdf(make_pdf(body, white), "test.pdf"))
+    assert [page.strip() for page in pages] == ["Ordinary words on the page"] * 2
+
+
+def test_visible_text_of_a_clean_file_is_exactly_what_software_reads(tmp_path):
+    path = tmp_path / "clean.pdf"
+    path.write_bytes(make_pdf(body, body, lambda canvas: None))
+    inspection = inspect(path)
+    assert inspection.visible_text == inspection.evidence.text

@@ -3,10 +3,15 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from noctorook.models import Answer, Case, Evidence, Finding, Request
+from noctorook.models import Answer, Case, Evidence, Finding, Inspection, Request
 
 RECORDS = [
     Evidence("a.pdf", "ab12", "pdf", "one\ntwo", {"Title": "Report"}, ("one", "two")),
+    Inspection(
+        Evidence("a.txt", "ab12", "chat", "hi", {}, ()),
+        (Finding("line 1", "r", "alert", "x"),),
+        "hi",
+    ),
     Finding("line 14", "invisible tag characters", "alert", "hidden words"),
     Case("c1", 7, "scam", "chat", "clean", "not_scam", "", "c1.txt"),
     Request("r1", "c1", 2, 1, "rules", "evidence", False),
@@ -23,4 +28,4 @@ def test_record_survives_a_json_round_trip(record):
 
 def test_records_cannot_be_changed():
     with pytest.raises(FrozenInstanceError):
-        RECORDS[1].severity = "notice"
+        RECORDS[2].severity = "notice"

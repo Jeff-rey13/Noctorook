@@ -35,15 +35,38 @@ class Char:
     owner: int | None  # the text object that drew it
 
 
-def scan_pages(document: pdfium.PdfDocument) -> list[Finding]:
-    return [f for number, page in enumerate(document, 1) for f in _scan_page(page, number)]
+def check_pages(document: pdfium.PdfDocument) -> tuple[list[Finding], list[str]]:
+    """Return the findings, and the text of each page without the hidden parts."""
+    findings, visible = [], []
+    for number, page in enumerate(document, 1):
+        textpage = page.get_textpage()
+        chars = _read_chars(textpage)
+        runs = _find_hidden(page, chars)
+        for reason, start, stop in runs:
+            text = _join(chars[start:stop]).strip()
+            findings.append(Finding(f"page {number}", reason, "alert", text))
+        if runs:
+            visible.append(_without(chars, runs))
+        else:
+            visible.append(textpage.get_text_range().replace("\r\n", "\n"))
+    return findings, visible
 
 
-def _scan_page(page: pdfium.PdfPage, number: int) -> Iterator[Finding]:
+def _join(chars: list[Char]) -> str:
+    return "".join(char.text for char in chars)
+
+
+def _without(chars: list[Char], runs: list[tuple[str, int, int]]) -> str:
+    hidden = {i for _, start, stop in runs for i in range(start, stop)}
+    kept = [char for i, char in enumerate(chars) if i not in hidden]
+    return _join(kept).replace("\r\n", "\n")
+
+
+def _find_hidden(page: pdfium.PdfPage, chars: list[Char]) -> list[tuple[str, int, int]]:
+    """Return the reason, start and stop of each run of hidden characters."""
     objects = {_address(o.raw): o for o in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_TEXT])}
     if not objects:
-        return
-    chars = _read_chars(page.get_textpage())
+        return []
     full = _pixels(page)
 
     # Cheap pass: drop all text at once and see which characters leave no gap.
@@ -62,9 +85,11 @@ def _scan_page(page: pdfium.PdfPage, number: int) -> Iterator[Finding]:
         diffs.update(dict.fromkeys(members, diff))
 
     # Read across objects, because some programs draw every letter as its own object.
-    for reason, text in _hidden_runs(page, chars, diffs):
-        if len("".join(text.split())) >= MIN_RUN:
-            yield Finding(f"page {number}", reason, "alert", text)
+    return [
+        (reason, start, stop)
+        for reason, start, stop in _hidden_runs(page, chars, diffs)
+        if sum(not char.text.isspace() for char in chars[start:stop]) >= MIN_RUN
+    ]
 
 
 def _pixels(page: pdfium.PdfPage) -> np.ndarray:
@@ -138,12 +163,11 @@ def _overlap_groups(bounds: np.ndarray) -> list[set[int]]:
 
 def _hidden_runs(
     page: pdfium.PdfPage, chars: list[Char], diffs: dict[int | None, np.ndarray]
-) -> Iterator[tuple[str, str]]:
-    """Yield (reason, text) for each stretch a reader would miss."""
-    reason, buffer = None, ""
-    for char in chars:
+) -> Iterator[tuple[str, int, int]]:
+    """Yield (reason, start, stop) for each stretch a reader would miss."""
+    reason, start = None, 0
+    for i, char in enumerate(chars):
         if char.text.isspace():
-            buffer += char.text if reason else ""
             continue
         diff = diffs[char.owner]
         if not _changed(diff, _device_box(page, char.box, diff.shape)):
@@ -152,12 +176,10 @@ def _hidden_runs(
             now = TINY if char.size < TINY_PT else None
         if now != reason:
             if reason:
-                yield reason, buffer.strip()
-            reason, buffer = now, ""
-        if reason:
-            buffer += char.text
+                yield reason, start, i
+            reason, start = now, i
     if reason:
-        yield reason, buffer.strip()
+        yield reason, start, len(chars)
 
 
 def _device_box(page: pdfium.PdfPage, box: Box, shape: tuple[int, int]) -> tuple[int, ...]:

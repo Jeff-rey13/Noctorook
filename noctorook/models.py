@@ -37,6 +37,23 @@ class Finding(Record):
 
 
 @dataclass(frozen=True)
+class Inspection(Record):
+    """What software reads in a file, what is hidden, and the text without the hidden parts."""
+
+    evidence: Evidence
+    findings: tuple[Finding, ...]
+    visible_text: str
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Self:
+        return cls(
+            evidence=Evidence.from_dict(data["evidence"]),
+            findings=tuple(Finding.from_dict(finding) for finding in data["findings"]),
+            visible_text=data["visible_text"],
+        )
+
+
+@dataclass(frozen=True)
 class Case(Record):
     case_id: str
     dialogue_id: int

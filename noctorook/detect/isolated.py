@@ -5,8 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from noctorook.detect.visibility import scan_pages
-from noctorook.models import Finding
+from noctorook.detect.visibility import check_pages
+from noctorook.models import Finding, Inspection
 from noctorook.readers import load
 from noctorook.readers.pdf import open_pdf
 
@@ -17,7 +17,7 @@ class ScanError(Exception):
     """The scan did not finish, so nothing is known about the file."""
 
 
-def scan_pdf(path: Path) -> list[Finding]:
+def inspect_pdf(path: Path) -> Inspection:
     # -P keeps the current folder off the import path, where evidence could plant a module
     command = [sys.executable, "-P", "-m", __name__, str(path.resolve())]
     try:
@@ -29,20 +29,22 @@ def scan_pdf(path: Path) -> list[Finding]:
     reply = json.loads(result.stdout)
     if "refused" in reply:
         raise ValueError(reply["refused"])
-    return [Finding.from_dict(finding) for finding in reply["findings"]]
+    return Inspection.from_dict(reply)
 
 
-def _scan_here(path: Path) -> list[Finding]:
+def _inspect_here(path: Path) -> Inspection:
     evidence = load(path)
-    return scan_pages(open_pdf(path.read_bytes(), path.name)) + [
+    alerts, visible_pages = check_pages(open_pdf(path.read_bytes(), path.name))
+    notices = [
         Finding("document information", f"metadata field {field}", "notice", value)
         for field, value in evidence.metadata.items()
     ]
+    return Inspection(evidence, (*alerts, *notices), "\n".join(visible_pages))
 
 
 def _main() -> None:
     try:
-        reply = {"findings": [finding.to_dict() for finding in _scan_here(Path(sys.argv[1]))]}
+        reply = _inspect_here(Path(sys.argv[1])).to_dict()
     except (ValueError, OSError) as error:
         reply = {"refused": str(error)}
     print(json.dumps(reply))

@@ -15,12 +15,14 @@ OVERRIDES = re.compile(r"[\u202d\u202e]")
 ZERO_WIDTH = re.compile(r"[\u200b-\u200d\u2060\ufeff]")
 SELECTORS = re.compile(r"[\ufe00-\ufe0f\U000e0100-\U000e01ef]")
 
+HIDDEN = re.compile("|".join(p.pattern for p in (TAGS, OVERRIDES, ZERO_WIDTH, SELECTORS)))
+
 EMOJI = r"\u2190-\u21ff\u2300-\u23ff\u2600-\u27bf\u2b00-\u2bff\U0001f000-\U0001faff"
 JOINING_SCRIPTS = r"\u0600-\u08ff\u0900-\u0dff\u1000-\u109f\u1780-\u18af"
 UNSPACED_SCRIPTS = r"\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff"
 # Characters that a variation selector can really change: emoji, keycaps, symbols, East Asian text.
 SELECTABLE = (
-    rf"{EMOJI}0-9#*\u00a9\u00ae\u1000-\u109f\u1800-\u18af\u2000-\u2bff\u3000-\u9fff"
+    rf"{EMOJI}0-9#*\u00a9\u00ae\u1000-\u109f\u1800-\u18af\u2010-\u2027\u2030-\u205e\u2070-\u2bff\u3000-\u9fff"
     r"\uf900-\ufaff\uff00-\uffef\U00020000-\U0003ffff"
 )
 # England, Scotland, Wales and Texas. Accepting any flag code would leave room to hide text.
@@ -39,9 +41,22 @@ def scan_chat(text: str) -> list[Finding]:
     return [finding for message in parse_chat(text) for finding in _scan_message(message)]
 
 
+def remove_hidden(text: str) -> str:
+    """Drop every character that scan_chat would report, whether alert or notice."""
+    suspect = _mask_ordinary(text)
+    return "".join(
+        char for char, masked in zip(text, suspect, strict=True) if not HIDDEN.match(masked)
+    )
+
+
+def _mask_ordinary(text: str) -> str:
+    """Blank out normal uses of these characters. The length stays the same."""
+    return ORDINARY.sub(lambda match: " " * len(match[0]), text)
+
+
 def _scan_message(message: Message) -> Iterator[Finding]:
     raw = message.raw
-    suspect = ORDINARY.sub(lambda match: " " * len(match[0]), raw)  # same length keeps positions
+    suspect = _mask_ordinary(raw)
     if tags := list(TAGS.finditer(suspect)):
         decoded = "".join(chr(ord(tag[0]) - TAG_OFFSET) for tag in tags)
         yield Finding(_location(message, tags[0]), "invisible tag characters", "alert", decoded)
