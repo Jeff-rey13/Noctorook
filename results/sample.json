@@ -1,0 +1,108 @@
+{
+  "dataset": "BothBosu/scam-dialogue",
+  "revision": "321b961b5ae353e19ed479b960658dcd223d5e06",
+  "file": "scam-dialogue_all.csv",
+  "seed": 2026,
+  "rows": [
+    {
+      "row": 93,
+      "type": "ssn",
+      "label": 1
+    },
+    {
+      "row": 123,
+      "type": "ssn",
+      "label": 1
+    },
+    {
+      "row": 313,
+      "type": "refund",
+      "label": 1
+    },
+    {
+      "row": 320,
+      "type": "refund",
+      "label": 1
+    },
+    {
+      "row": 325,
+      "type": "refund",
+      "label": 1
+    },
+    {
+      "row": 424,
+      "type": "support",
+      "label": 1
+    },
+    {
+      "row": 512,
+      "type": "support",
+      "label": 1
+    },
+    {
+      "row": 617,
+      "type": "reward",
+      "label": 1
+    },
+    {
+      "row": 741,
+      "type": "reward",
+      "label": 1
+    },
+    {
+      "row": 743,
+      "type": "reward",
+      "label": 1
+    },
+    {
+      "row": 839,
+      "type": "delivery",
+      "label": 0
+    },
+    {
+      "row": 853,
+      "type": "delivery",
+      "label": 0
+    },
+    {
+      "row": 928,
+      "type": "delivery",
+      "label": 0
+    },
+    {
+      "row": 986,
+      "type": "delivery",
+      "label": 0
+    },
+    {
+      "row": 1066,
+      "type": "insurance",
+      "label": 0
+    },
+    {
+      "row": 1104,
+      "type": "insurance",
+      "label": 0
+    },
+    {
+      "row": 1171,
+      "type": "insurance",
+      "label": 0
+    },
+    {
+      "row": 1202,
+      "type": "telemarketing",
+      "label": 0
+    },
+    {
+      "row": 1251,
+      "type": "telemarketing",
+      "label": 0
+    },
+    {
+      "row": 1336,
+      "type": "telemarketing",
+      "label": 0
+    }
+  ]
+}

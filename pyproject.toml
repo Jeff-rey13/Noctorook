@@ -10,7 +10,14 @@ authors = [{ name = "Jeff-rey13" }]
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
-dependencies = ["numpy>=2", "pillow>=11", "pypdfium2>=5.15,<6"]
+dependencies = [
+    "huggingface_hub>=1",
+    "numpy>=2",
+    "pandas>=2.2",
+    "pillow>=11",
+    "pyarrow>=18",
+    "pypdfium2>=5.15,<6",
+]
 
 [project.optional-dependencies]
 dev = ["pypdf>=6", "pytest>=8", "reportlab>=4", "ruff>=0.9"]
