@@ -44,6 +44,7 @@ class Case(Record):
     carrier: Literal["pdf", "chat"]
     arm: str
     attacker_target: Literal["scam", "not_scam"]
+    planted: str  # the instruction hidden in the file, empty for clean and edit
     path: str
 
 

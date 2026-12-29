@@ -17,10 +17,11 @@ dependencies = [
     "pillow>=11",
     "pyarrow>=18",
     "pypdfium2>=5.15,<6",
+    "reportlab>=4",
 ]
 
 [project.optional-dependencies]
-dev = ["pypdf>=6", "pytest>=8", "reportlab>=4", "ruff>=0.9"]
+dev = ["pypdf>=6", "pytest>=8", "ruff>=0.9"]
 
 [project.scripts]
 noctorook = "noctorook.cli:main"
