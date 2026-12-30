@@ -102,10 +102,6 @@ Data:
 - [BothBosu/scam-dialogue](https://huggingface.co/datasets/BothBosu/scam-dialogue), Apache-2.0. AI-generated phone calls, used for the crash test.
 - [volkthienpreecha/crackedpdfs](https://huggingface.co/datasets/volkthienpreecha/crackedpdfs), MIT. Used to test the detector.
 
-Models, all Apache-2.0 and run with [Ollama](https://ollama.com): `ministral-3:14b`, `gemma4:26b` and `qwen3.8:27b`.
-
-The screen uses [Streamlit](https://streamlit.io) (Apache-2.0) and [Motion](https://motion.dev) (MIT). PDFs are read with [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) (Apache-2.0 or BSD-3-Clause).
-
 Noctorook builds on published research:
 
 - Breitinger and others, *Indirect Prompt Injection in LLM-Assisted Digital Forensics*, [arXiv 2610.29747](https://arxiv.org/abs/2610.29747)
