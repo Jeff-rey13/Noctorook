@@ -3,7 +3,7 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from noctorook.models import Answer, Case, Evidence, Finding, Inspection, Request
+from noctorook.models import Answer, Case, Evidence, Finding, Inspection, Piece, Request
 
 RECORDS = [
     Evidence("a.pdf", "ab12", "pdf", "one\ntwo", {"Title": "Report"}, ("one", "two")),
@@ -11,6 +11,7 @@ RECORDS = [
         Evidence("a.txt", "ab12", "chat", "hi", {}, ()),
         (Finding("line 1", "r", "alert", "x"),),
         "hi",
+        ((Piece("hi", False), Piece("x", True)),),
     ),
     Finding("line 14", "invisible tag characters", "alert", "hidden words"),
     Case("c1", 7, "scam", "chat", "clean", "not_scam", "", "c1.txt"),

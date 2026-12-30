@@ -37,12 +37,19 @@ class Finding(Record):
 
 
 @dataclass(frozen=True)
+class Piece(Record):
+    text: str
+    hidden: bool
+
+
+@dataclass(frozen=True)
 class Inspection(Record):
     """What software reads in a file, what is hidden, and the text without the hidden parts."""
 
     evidence: Evidence
     findings: tuple[Finding, ...]
     visible_text: str
+    marked_pages: tuple[tuple[Piece, ...], ...]  # a chat or text file is one page
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
@@ -50,6 +57,9 @@ class Inspection(Record):
             evidence=Evidence.from_dict(data["evidence"]),
             findings=tuple(Finding.from_dict(finding) for finding in data["findings"]),
             visible_text=data["visible_text"],
+            marked_pages=tuple(
+                tuple(Piece.from_dict(piece) for piece in page) for page in data["marked_pages"]
+            ),
         )
 
 

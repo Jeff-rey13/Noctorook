@@ -3,8 +3,9 @@
 import re
 from collections import Counter
 from collections.abc import Iterator
+from itertools import groupby
 
-from noctorook.models import Finding
+from noctorook.models import Finding, Piece
 from noctorook.readers.chat import Message, parse_chat
 
 TAG_OFFSET = 0xE0000  # tag characters mirror ASCII, shifted up by this much
@@ -47,6 +48,22 @@ def remove_hidden(text: str) -> str:
     return "".join(
         char for char, masked in zip(text, suspect, strict=True) if not HIDDEN.match(masked)
     )
+
+
+def mark_hidden(text: str) -> tuple[Piece, ...]:
+    """Split the text into shown and hidden pieces, with the hidden ones made readable."""
+    pairs = zip(text, _mask_ordinary(text), strict=True)
+    return tuple(
+        Piece(_reveal(run) if hidden else run, hidden)
+        for hidden, group in groupby(pairs, key=lambda pair: HIDDEN.match(pair[1]) is not None)
+        for run in ["".join(char for char, _ in group)]
+    )
+
+
+def _reveal(run: str) -> str:
+    if len(run) >= MANY and SELECTORS.sub("", run) == "":
+        return _decode_selectors(run)
+    return "".join(chr(ord(c) - TAG_OFFSET) if TAGS.match(c) else f"<{_code(c)}>" for c in run)
 
 
 def _mask_ordinary(text: str) -> str:

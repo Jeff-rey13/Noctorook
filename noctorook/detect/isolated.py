@@ -1,17 +1,20 @@
 """Scan a PDF in a separate process, because a hostile file can crash or hang the parser."""
 
+import base64
+import io
 import json
 import subprocess
 import sys
 from pathlib import Path
 
 from noctorook.detect.unchecked import list_unchecked
-from noctorook.detect.visibility import check_pages
+from noctorook.detect.visibility import check_pages, join_visible
 from noctorook.models import Finding, Inspection
 from noctorook.readers import load
 from noctorook.readers.pdf import open_pdf
 
 TIMEOUT_SECONDS = 60
+PREVIEW_SCALE = 1.5  # 108 dpi, sharp enough to read on a screen
 
 
 class ScanError(Exception):
@@ -19,8 +22,17 @@ class ScanError(Exception):
 
 
 def inspect_pdf(path: Path) -> Inspection:
+    return Inspection.from_dict(_run(path))
+
+
+def draw_page(path: Path, number: int) -> bytes:
+    """Return one page as a PNG. Pages count from 1."""
+    return base64.b64decode(_run(path, str(number))["image"])
+
+
+def _run(path: Path, *arguments: str) -> dict:
     # -P keeps the current folder off the import path, where evidence could plant a module
-    command = [sys.executable, "-P", "-m", __name__, str(path.resolve())]
+    command = [sys.executable, "-P", "-m", __name__, str(path.resolve()), *arguments]
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired as error:
@@ -30,25 +42,39 @@ def inspect_pdf(path: Path) -> Inspection:
     reply = json.loads(result.stdout)
     if "refused" in reply:
         raise ValueError(reply["refused"])
-    return Inspection.from_dict(reply)
+    return reply
 
 
 def _inspect_here(path: Path) -> Inspection:
     evidence = load(path)
     document = open_pdf(path.read_bytes(), path.name)
-    alerts, visible_pages = check_pages(document)
+    alerts, marked = check_pages(document)
     notices = [
         Finding("document information", f"metadata field {field}", "notice", value)
         for field, value in evidence.metadata.items()
     ]
     return Inspection(
-        evidence, (*alerts, *list_unchecked(document), *notices), "\n".join(visible_pages)
+        evidence,
+        (*alerts, *list_unchecked(document), *notices),
+        "\n".join(map(join_visible, marked)),
+        tuple(marked),
     )
 
 
+def _draw_here(path: Path, number: int) -> str:
+    page = open_pdf(path.read_bytes(), path.name)[number - 1]
+    buffer = io.BytesIO()
+    page.render(scale=PREVIEW_SCALE).to_pil().save(buffer, "PNG")
+    return base64.b64encode(buffer.getvalue()).decode()
+
+
 def _main() -> None:
+    path, *number = sys.argv[1:]
     try:
-        reply = _inspect_here(Path(sys.argv[1])).to_dict()
+        if number:
+            reply = {"image": _draw_here(Path(path), int(number[0]))}
+        else:
+            reply = _inspect_here(Path(path)).to_dict()
     except (ValueError, OSError) as error:
         reply = {"refused": str(error)}
     print(json.dumps(reply))

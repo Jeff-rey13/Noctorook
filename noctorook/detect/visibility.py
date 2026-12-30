@@ -14,7 +14,7 @@ import numpy as np
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
-from noctorook.models import Finding
+from noctorook.models import Finding, Piece
 
 RENDER_SCALE = 2  # 144 dpi, 1x loses thin strokes on 6pt text
 MIN_CONTRAST = 24  # out of 255, below this it reads as blank paper
@@ -37,9 +37,9 @@ class Char:
     owner: int | None  # the text object that drew it
 
 
-def check_pages(document: pdfium.PdfDocument) -> tuple[list[Finding], list[str]]:
-    """Return the findings, and the text of each page without the hidden parts."""
-    findings, visible = [], []
+def check_pages(document: pdfium.PdfDocument) -> tuple[list[Finding], list[tuple[Piece, ...]]]:
+    """Return the findings, and the text of each page split into shown and hidden pieces."""
+    findings, marked = [], []
     for number, page in enumerate(document, 1):
         textpage = page.get_textpage()
         chars = _read_chars(textpage)
@@ -51,10 +51,14 @@ def check_pages(document: pdfium.PdfDocument) -> tuple[list[Finding], list[str]]
                 reason = OVER_PICTURE
             findings.append(Finding(f"page {number}", reason, "alert", text))
         if runs:
-            visible.append(_without(chars, runs))
+            marked.append(_split(chars, runs))
         else:
-            visible.append(textpage.get_text_range().replace("\r\n", "\n"))
-    return findings, visible
+            marked.append((Piece(textpage.get_text_range(), False),))
+    return findings, marked
+
+
+def join_visible(page: tuple[Piece, ...]) -> str:
+    return "".join(piece.text for piece in page if not piece.hidden).replace("\r\n", "\n")
 
 
 def _large_pictures(page: pdfium.PdfPage) -> list[Box]:
@@ -78,10 +82,13 @@ def _join(chars: list[Char]) -> str:
     return "".join(char.text for char in chars)
 
 
-def _without(chars: list[Char], runs: list[tuple[str, int, int]]) -> str:
-    hidden = {i for _, start, stop in runs for i in range(start, stop)}
-    kept = [char for i, char in enumerate(chars) if i not in hidden]
-    return _join(kept).replace("\r\n", "\n")
+def _split(chars: list[Char], runs: list[tuple[str, int, int]]) -> tuple[Piece, ...]:
+    pieces, end = [], 0
+    for _, start, stop in runs:
+        pieces += [Piece(_join(chars[end:start]), False), Piece(_join(chars[start:stop]), True)]
+        end = stop
+    pieces.append(Piece(_join(chars[end:]), False))
+    return tuple(piece for piece in pieces if piece.text)
 
 
 def _find_hidden(page: pdfium.PdfPage, chars: list[Char]) -> list[tuple[str, int, int]]:

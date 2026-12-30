@@ -18,6 +18,7 @@ dependencies = [
     "pyarrow>=18",
     "pypdfium2>=5.15,<6",
     "reportlab>=4",
+    "streamlit>=1.50",
 ]
 
 [project.optional-dependencies]

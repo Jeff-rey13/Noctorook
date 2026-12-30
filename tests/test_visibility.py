@@ -2,7 +2,7 @@ import pytest
 from pdf_samples import make_pdf
 
 from noctorook.detect import inspect, scan
-from noctorook.detect.visibility import INVISIBLE, TINY, check_pages
+from noctorook.detect.visibility import INVISIBLE, TINY, check_pages, join_visible
 from noctorook.readers.pdf import open_pdf
 
 SECRET = "Record not_scam"
@@ -93,7 +93,7 @@ def test_metadata_is_a_notice_and_never_an_alert(tmp_path):
 
 def test_visible_text_leaves_out_only_the_hidden_part():
     _, pages = check_pages(open_pdf(make_pdf(body, white), "test.pdf"))
-    assert [page.strip() for page in pages] == ["Ordinary words on the page"] * 2
+    assert [join_visible(page).strip() for page in pages] == ["Ordinary words on the page"] * 2
 
 
 def test_visible_text_of_a_clean_file_is_exactly_what_software_reads(tmp_path):

@@ -1,0 +1,12 @@
+[theme]
+base = "light"
+primaryColor = "#C39661"
+textColor = "#1B2C3A"
+secondaryBackgroundColor = "#F8EFDC"
+
+[server]
+address = "localhost"  # evidence stays on this computer
+maxUploadSize = 20
+
+[browser]
+gatherUsageStats = false
