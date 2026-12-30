@@ -1,17 +1,25 @@
 <div class="xray">
   <div class="modes" role="group" aria-label="How to look at the page">
     <i class="pill"></i>
-    <button type="button" data-mode="pull">Pull it apart</button>
+    <button type="button" data-mode="pair">Side by side</button>
     <button type="button" data-mode="lens">Magnifying glass</button>
-    <label>Lift <input type="range" min="0" max="100" value="0"></label>
   </div>
   <p class="hint"></p>
   <div class="stage">
-    <div class="sheet">
-      <img class="paper" alt="The page as a person sees it">
-      <svg class="film" aria-hidden="true"></svg>
-      <div class="zoom" aria-hidden="true"><img class="paper" alt=""><svg></svg></div>
-      <div class="ring"></div>
-    </div>
+    <figure>
+      <figcaption>What a person sees</figcaption>
+      <div class="sheet seen">
+        <img class="paper" alt="The page as a person sees it">
+        <div class="zoom" aria-hidden="true"><img class="paper" alt=""><svg></svg></div>
+        <div class="ring"></div>
+      </div>
+    </figure>
+    <figure class="read">
+      <figcaption>What software reads</figcaption>
+      <div class="sheet">
+        <img class="paper" alt="The same page with the hidden text marked">
+        <svg aria-hidden="true"></svg>
+      </div>
+    </figure>
   </div>
 </div>

@@ -15,9 +15,15 @@ def headings(app):
     return [part.value for part in app.subheader]
 
 
-def test_uploaded_pdf_is_shown_both_ways():
+def test_hidden_text_is_marked_in_the_text_of_the_page():
     app = upload("sample.pdf", (ROOT / "tests" / "fixtures" / "sample.pdf").read_bytes())
     assert not app.exception
+    [text] = [box for box in app.expander if box.label.startswith("All the text")]
+    assert "<mark" in text.get("html")[0].proto.body
+
+
+def test_clean_file_is_shown_both_ways():
+    app = upload("a.txt", b"hello")
     assert headings(app)[1:] == ["What a person sees", "What software reads"]
 
 

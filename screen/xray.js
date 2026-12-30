@@ -1,14 +1,15 @@
-// One page with its hidden lines on a film above it. Words from the file only ever go in as text.
+// One page with its hidden lines marked in place. Words from the file only ever go in as text.
 const SVG = "http://www.w3.org/2000/svg";
 const WIDTH = 1000; // drawing units across the page
 const LOWEST = 15; // hidden type can be too small to read, so never draw it lower than this
-const LIFTED = 0.85;
 const HINTS = {
-  pull: "The paper is what you see. The film above it is what software also reads.",
+  pair: "The marked text is on the page, but only software can read it.",
   lens: "Move the glass over the page to look for yourself.",
 };
 
 const within = (value, low, high) => Math.min(Math.max(value, low), high);
+
+const isOff = (line) => line.right < 0 || line.left > 1 || line.bottom < 0 || line.top > 1;
 
 function drawLine(line, height) {
   const tall = Math.max((line.bottom - line.top) * height, LOWEST);
@@ -17,8 +18,7 @@ function drawLine(line, height) {
   const x = within(line.left * WIDTH, 0, WIDTH - wide);
   const y = within(line.top * height, 0, height - tall);
   const group = document.createElementNS(SVG, "g");
-  const off = line.right < 0 || line.left > 1 || line.bottom < 0 || line.top > 1;
-  if (off) group.setAttribute("class", "off");
+  if (isOff(line)) group.setAttribute("class", "off");
 
   const box = document.createElementNS(SVG, "rect");
   for (const [name, value] of Object.entries({ x, y, width: wide, height: tall, rx: 3 })) {
@@ -44,7 +44,7 @@ export default function ({ parentElement, data }) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const spring = (stiffness, damping) =>
     still ? { duration: 0 } : { type: "spring", stiffness, damping };
-  const [stage, sheet, slider, pill] = [".stage", ".sheet", "input", ".pill"].map(find);
+  const [stage, sheet, pill] = [".stage", ".seen", ".pill"].map(find);
   const buttons = [...parentElement.querySelectorAll("button")];
 
   for (const image of parentElement.querySelectorAll(".paper")) image.src = data.image;
@@ -54,11 +54,6 @@ export default function ({ parentElement, data }) {
     svg.replaceChildren(...data.hidden.map((line) => drawLine(line, height)));
   }
 
-  let lift;
-  const setLift = (value) => {
-    sheet.style.setProperty("--lift", value);
-    slider.value = value * 100;
-  };
   const x = motionValue(0);
   const y = motionValue(0);
   const paint = () => {
@@ -76,17 +71,16 @@ export default function ({ parentElement, data }) {
   };
 
   const show = (mode, options) => {
-    lift?.stop();
     stage.classList.toggle("lens", mode === "lens");
-    slider.parentElement.style.visibility = mode === "pull" ? "" : "hidden";
-    find(".hint").textContent = HINTS[mode];
+    const outside = data.hidden.some(isOff) ? " Dashed lines sit outside the paper." : "";
+    find(".hint").textContent = HINTS[mode] + outside;
     for (const button of buttons) {
       button.setAttribute("aria-pressed", button.dataset.mode === mode);
     }
     movePill(options);
-    setLift(0);
-    if (mode === "pull") {
-      lift = animate(0, LIFTED, { ...spring(70, 12), delay: still ? 0 : 0.5, onUpdate: setLift });
+    if (mode === "pair") {
+      const marks = parentElement.querySelectorAll(".read g");
+      animate(marks, { opacity: [0, 1] }, { duration: still ? 0 : 0.6, delay: still ? 0 : 0.5 });
       return;
     }
     const first = data.hidden[0];
@@ -99,15 +93,10 @@ export default function ({ parentElement, data }) {
   for (const button of buttons) {
     button.onclick = () => show(button.dataset.mode, spring(380, 32));
   }
-  slider.oninput = () => {
-    lift?.stop();
-    setLift(slider.value / 100);
-  };
   sheet.onpointermove = (event) => {
     const box = sheet.getBoundingClientRect();
     animate(x, event.clientX - box.left, spring(420, 34));
     animate(y, event.clientY - box.top, spring(420, 34));
   };
-  show("pull", { duration: 0 });
-  return () => lift?.stop();
+  show("pair", { duration: 0 });
 }

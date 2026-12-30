@@ -162,6 +162,9 @@ def show_side_by_side(name: str, data: bytes, inspection: Inspection) -> None:
         image, hidden = draw_upload(name, data, number)
         if hidden:
             show_xray(image, hidden, number)
+            with st.expander("All the text software reads on this page"):
+                st.html(software_view(pages[number - 1]))
+            return
     person, software = st.columns(2, gap="medium")
     with person.container(key="person"):
         st.subheader("What a person sees")
