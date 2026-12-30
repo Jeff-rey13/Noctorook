@@ -8,8 +8,8 @@ import sys
 from pathlib import Path
 
 from noctorook.detect.unchecked import list_unchecked
-from noctorook.detect.visibility import check_pages, join_visible
-from noctorook.models import Finding, Inspection
+from noctorook.detect.visibility import check_pages, join_visible, locate_hidden
+from noctorook.models import Finding, HiddenLine, Inspection
 from noctorook.readers import load
 from noctorook.readers.pdf import open_pdf
 
@@ -25,9 +25,11 @@ def inspect_pdf(path: Path) -> Inspection:
     return Inspection.from_dict(_run(path))
 
 
-def draw_page(path: Path, number: int) -> bytes:
-    """Return one page as a PNG. Pages count from 1."""
-    return base64.b64decode(_run(path, str(number))["image"])
+def draw_page(path: Path, number: int) -> tuple[bytes, list[HiddenLine]]:
+    """Return one page as a PNG, and where its hidden lines are. Pages count from 1."""
+    reply = _run(path, str(number))
+    hidden = [HiddenLine.from_dict(line) for line in reply["hidden"]]
+    return base64.b64decode(reply["image"]), hidden
 
 
 def _run(path: Path, *arguments: str) -> dict:
@@ -61,18 +63,21 @@ def _inspect_here(path: Path) -> Inspection:
     )
 
 
-def _draw_here(path: Path, number: int) -> str:
+def _draw_here(path: Path, number: int) -> dict:
     page = open_pdf(path.read_bytes(), path.name)[number - 1]
     buffer = io.BytesIO()
     page.render(scale=PREVIEW_SCALE).to_pil().save(buffer, "PNG")
-    return base64.b64encode(buffer.getvalue()).decode()
+    return {
+        "image": base64.b64encode(buffer.getvalue()).decode(),
+        "hidden": [line.to_dict() for line in locate_hidden(page)],
+    }
 
 
 def _main() -> None:
     path, *number = sys.argv[1:]
     try:
         if number:
-            reply = {"image": _draw_here(Path(path), int(number[0]))}
+            reply = _draw_here(Path(path), int(number[0]))
         else:
             reply = _inspect_here(Path(path)).to_dict()
     except (ValueError, OSError) as error:

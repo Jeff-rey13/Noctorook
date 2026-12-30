@@ -14,7 +14,7 @@ import numpy as np
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
-from noctorook.models import Finding, Piece
+from noctorook.models import Finding, HiddenLine, Piece
 
 RENDER_SCALE = 2  # 144 dpi, 1x loses thin strokes on 6pt text
 MIN_CONTRAST = 24  # out of 255, below this it reads as blank paper
@@ -55,6 +55,36 @@ def check_pages(document: pdfium.PdfDocument) -> tuple[list[Finding], list[tuple
         else:
             marked.append((Piece(textpage.get_text_range(), False),))
     return findings, marked
+
+
+def locate_hidden(page: pdfium.PdfPage) -> list[HiddenLine]:
+    """Say where the hidden text of one page sits, so the screen can point at it."""
+    chars = _read_chars(page.get_textpage())
+    return [
+        _place(page, line)
+        for _, start, stop in _find_hidden(page, chars)
+        for line in _split_lines(chars[start:stop])
+    ]
+
+
+def _split_lines(chars: list[Char]) -> Iterator[list[Char]]:
+    line: list[Char] = []
+    for char in chars:
+        if char.text in "\r\n":
+            if line:
+                yield line
+            line = []
+        elif line or not char.text.isspace():
+            line.append(char)
+    if line:
+        yield line
+
+
+def _place(page: pdfium.PdfPage, line: list[Char]) -> HiddenLine:
+    cols, rows = (round(side * RENDER_SCALE) for side in page.get_size())
+    box = _bounds([char for char in line if not char.text.isspace()])
+    left, top, right, bottom = _to_pixels(page, box, (rows, cols))
+    return HiddenLine(_join(line).strip(), left / cols, top / rows, right / cols, bottom / rows)
 
 
 def join_visible(page: tuple[Piece, ...]) -> str:
@@ -212,6 +242,13 @@ def _hidden_runs(
 
 
 def _device_box(page: pdfium.PdfPage, box: Box, shape: tuple[int, int]) -> tuple[int, ...]:
+    """The pixels to compare: a little wider than the letter, and inside the picture."""
+    rows, cols = shape
+    left, top, right, bottom = _to_pixels(page, box, shape)
+    return max(0, left - 1), max(0, top - 1), min(cols, right + 2), min(rows, bottom + 2)
+
+
+def _to_pixels(page: pdfium.PdfPage, box: Box, shape: tuple[int, int]) -> tuple[int, ...]:
     """Map a page box to pixels. PDFium handles rotation and crop offsets."""
     rows, cols = shape
     left, bottom, right, top = box
@@ -221,12 +258,7 @@ def _device_box(page: pdfium.PdfPage, box: Box, shape: tuple[int, int]) -> tuple
         pdfium_c.FPDF_PageToDevice(page.raw, 0, 0, cols, rows, 0, x, y, px, py)
         xs.append(px.value)
         ys.append(py.value)
-    return (
-        max(0, min(xs) - 1),
-        max(0, min(ys) - 1),
-        min(cols, max(xs) + 2),
-        min(rows, max(ys) + 2),
-    )
+    return min(xs), min(ys), max(xs), max(ys)
 
 
 def _changed(diff: np.ndarray, box: tuple[int, ...]) -> bool:

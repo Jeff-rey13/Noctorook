@@ -12,7 +12,7 @@ from streamlit.delta_generator import DeltaGenerator
 
 from noctorook.detect import inspect
 from noctorook.detect.isolated import ScanError, draw_page
-from noctorook.models import Finding, Inspection
+from noctorook.models import Finding, HiddenLine, Inspection
 from noctorook.view import attack_table, clean_table, finding_view, person_view, software_view
 
 ASSETS = Path(__file__).parent / "assets"
@@ -84,7 +84,7 @@ def inspect_upload(name: str, data: bytes) -> Inspection:
 
 
 @st.cache_data(max_entries=10, show_spinner=False)
-def draw_upload(name: str, data: bytes, number: int) -> bytes:
+def draw_upload(name: str, data: bytes, number: int) -> tuple[bytes, list[HiddenLine]]:
     with saved(name, data) as path:
         return draw_page(path, number)
 
@@ -107,7 +107,8 @@ def show_side_by_side(name: str, data: bytes, inspection: Inspection) -> None:
     with person:
         st.subheader("What a person sees")
         if inspection.evidence.kind == "pdf":
-            st.image(draw_upload(name, data, number), alt=f"Page {number} as it looks on paper")
+            image, _ = draw_upload(name, data, number)
+            st.image(image, alt=f"Page {number} as it looks on paper")
         else:
             st.html(person_view(inspection.visible_text))
     with software:

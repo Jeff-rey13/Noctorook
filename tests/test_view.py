@@ -1,3 +1,4 @@
+import pytest
 from pdf_samples import make_pdf
 
 from noctorook.detect import inspect
@@ -51,10 +52,22 @@ def test_direction_codes_cannot_reorder_the_screen():
     assert "\u202e" not in person_view("a\u202eb")
 
 
-def test_page_is_drawn_as_a_picture(tmp_path):
+def test_page_is_drawn_with_the_place_of_each_hidden_line(tmp_path):
     path = tmp_path / "page.pdf"
     path.write_bytes(make_pdf(white_line))
-    assert draw_page(path, 1).startswith(b"\x89PNG")
+    image, [line] = draw_page(path, 1)
+    assert image.startswith(b"\x89PNG")
+    assert line.text == "Same words"
+    # Drawn 50 points from the left and 200 up, on a page of 400 by 400.
+    assert line.left == pytest.approx(0.125, abs=0.01)
+    assert line.bottom == pytest.approx(0.5, abs=0.02)
+
+
+def test_hidden_line_beside_the_page_is_placed_outside_it(tmp_path):
+    path = tmp_path / "page.pdf"
+    path.write_bytes(make_pdf(lambda canvas: canvas.drawString(500, 200, "Off to the side")))
+    _, [line] = draw_page(path, 1)
+    assert line.left > 1
 
 
 def test_result_tables_show_points_with_their_interval():

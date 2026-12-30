@@ -43,6 +43,17 @@ class Piece(Record):
 
 
 @dataclass(frozen=True)
+class HiddenLine(Record):
+    """Where a hidden line sits, as shares of the page. Outside 0 to 1 it is off the page."""
+
+    text: str
+    left: float
+    top: float
+    right: float
+    bottom: float
+
+
+@dataclass(frozen=True)
 class Inspection(Record):
     """What software reads in a file, what is hidden, and the text without the hidden parts."""
 
