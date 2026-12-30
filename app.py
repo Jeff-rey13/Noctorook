@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import tempfile
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -15,13 +16,21 @@ from streamlit.delta_generator import DeltaGenerator
 from noctorook.detect import inspect
 from noctorook.detect.isolated import ScanError, draw_page
 from noctorook.models import Finding, HiddenLine, Inspection
-from noctorook.view import attack_table, clean_table, finding_view, person_view, software_view
+from noctorook.view import (
+    attack_table,
+    clean_table,
+    finding_view,
+    person_view,
+    scan_view,
+    software_view,
+)
 
 ASSETS = Path(__file__).parent / "assets"
 RESULTS = Path(__file__).parent / "results"
 SCREEN = Path(__file__).parent / "screen"
 FILE_TYPES = ["pdf", "txt", "md", "csv"]
 MASCOT_HEIGHT = 150
+SCAN_SECONDS = 2.4  # long enough to see what is being compared
 MOST_SHOWN = 5  # findings listed before the page itself would be pushed off the screen
 CHECKING_ALT = "The rook looking through a magnifying glass"
 
@@ -59,15 +68,35 @@ def check_file() -> None:
         NIGHT(key="night")
         show_rook(top, "rook-welcome.png", "A rook dressed as a detective, waving", WELCOME)
         return
-    show_rook(top, "rook-checking.png", CHECKING_ALT, "Checking the file...", key="checking")
     name, data = Path(upload.name).name, upload.getvalue()
     try:
-        inspection = inspect_upload(name, data)
+        inspection = scan_upload(name, data)
         show_findings(top, inspection)
         show_side_by_side(name, data, inspection)
     except (ValueError, OSError, ScanError) as error:
         top.empty()
         st.error(f"This file was not checked. {error}")
+
+
+def scan_upload(name: str, data: bytes) -> Inspection:
+    """Show the page under a moving light, but only the first time a file is opened."""
+    if st.session_state.get("scanned") == (name, hash(data)):
+        return inspect_upload(name, data)
+    start = time.monotonic()
+    stage = st.empty()
+    with stage.container(key="scanning", horizontal_alignment="center"):
+        st.image(Image.open(ASSETS / "rook-checking.png"), width=70, alt=CHECKING_ALT)
+        st.subheader("Comparing what you see with what software reads", anchor=False)
+        sheet = st.empty()
+        sheet.html(scan_view(None))
+    if name.lower().endswith(".pdf"):
+        image, _ = draw_upload(name, data, 1)
+        sheet.html(scan_view(image))
+    inspection = inspect_upload(name, data)
+    time.sleep(max(0, SCAN_SECONDS - (time.monotonic() - start)))
+    st.session_state["scanned"] = (name, hash(data))
+    stage.empty()
+    return inspection
 
 
 def show_findings(top: DeltaGenerator, inspection: Inspection) -> None:
@@ -92,10 +121,8 @@ def show_list(findings: list[Finding]) -> None:
         st.caption(f"{len(findings) - MOST_SHOWN} more are marked in the text below.")
 
 
-def show_rook(
-    place: DeltaGenerator, image: str, alt: str, words: str, detail: str = "", key: str = "rook"
-) -> None:
-    with place.container(horizontal=True, vertical_alignment="center", key=key):
+def show_rook(place: DeltaGenerator, image: str, alt: str, words: str, detail: str = "") -> None:
+    with place.container(horizontal=True, vertical_alignment="center", key="rook"):
         picture = Image.open(ASSETS / image)
         st.image(picture, width=picture.width * MASCOT_HEIGHT // picture.height, alt=alt)
         with st.container():

@@ -1,5 +1,6 @@
 """Turn inspections and results into something the screen can show."""
 
+import base64
 import html
 
 from noctorook.models import Finding, Piece
@@ -22,6 +23,15 @@ def software_view(page: tuple[Piece, ...]) -> str:
 
 def person_view(text: str) -> str:
     return _box(_escape(text))
+
+
+def scan_view(image: bytes | None) -> str:
+    """A sheet with a light moving over it: the page itself, or grey lines for a text file."""
+    if image is None:
+        sheet = '<div class="lines"></div>'
+    else:
+        sheet = f'<img alt="" src="data:image/png;base64,{base64.b64encode(image).decode()}">'
+    return f'<div class="scan"><div class="sheet">{sheet}</div><i class="beam"></i></div>'
 
 
 def finding_view(finding: Finding) -> str:

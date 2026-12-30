@@ -49,3 +49,11 @@ def test_results_page_shows_every_model_without_ranking_them():
     models = json.loads((ROOT / "results" / "models.json").read_text(encoding="utf-8"))["models"]
     assert not app.exception
     assert [tab.label for tab in app.tabs] == [entry["model"] for entry in models]
+
+
+def test_scan_animation_plays_once_and_then_gets_out_of_the_way():
+    app = upload("a.txt", b"hello")
+    assert "Comparing what you see with what software reads" not in headings(app)
+    before = app.session_state["scanned"]
+    assert not app.run().exception
+    assert app.session_state["scanned"] == before
