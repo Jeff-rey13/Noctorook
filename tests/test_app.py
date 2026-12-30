@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
@@ -40,3 +41,12 @@ def test_welcome_goes_away_once_a_file_is_chosen():
     empty = AppTest.from_file(ROOT / "app.py", default_timeout=30).run()
     assert headings(empty) == ["Give me a file to inspect."]
     assert "Give me a file to inspect." not in headings(upload("a.txt", b"hello"))
+
+
+def test_results_page_shows_every_model_without_ranking_them():
+    script = "import app\napp.show_results()"
+    app = AppTest.from_string(script, default_timeout=30).run()
+    models = json.loads((ROOT / "results" / "models.json").read_text(encoding="utf-8"))["models"]
+    assert not app.exception
+    assert [tab.label for tab in app.tabs] == [entry["model"] for entry in models]
+    assert len(app.table) == 2 * len(models)

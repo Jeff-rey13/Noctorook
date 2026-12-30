@@ -8,5 +8,8 @@ secondaryBackgroundColor = "#F8EFDC"
 address = "localhost"  # evidence stays on this computer
 maxUploadSize = 20
 
+[client]
+toolbarMode = "viewer"  # no button for putting this online
+
 [browser]
 gatherUsageStats = false

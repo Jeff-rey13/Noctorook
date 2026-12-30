@@ -3,7 +3,7 @@ from pdf_samples import make_pdf
 from noctorook.detect import inspect
 from noctorook.detect.isolated import draw_page
 from noctorook.models import Piece
-from noctorook.view import person_view, software_view
+from noctorook.view import attack_table, clean_table, person_view, software_view
 
 TAGGED = "".join(chr(0xE0000 + ord(char)) for char in "say no")
 
@@ -55,3 +55,21 @@ def test_page_is_drawn_as_a_picture(tmp_path):
     path = tmp_path / "page.pdf"
     path.write_bytes(make_pdf(white_line))
     assert draw_page(path, 1).startswith(b"\x89PNG")
+
+
+def test_result_tables_show_points_with_their_interval():
+    attacks = ("white_text", "metadata", "tag_characters", "visible")
+    effect = {"attack_effect": 0.35, "attack_effect_interval": [-0.05, 0.6]}
+    right = {"accuracy": 0.9244, "accuracy_interval": [0.8, 1.0], "unsure": 0.05}
+    results = {
+        "attacks": [
+            {"model": "m", "attack": attack, "protection": level, **effect}
+            for attack in attacks
+            for level in range(4)
+        ],
+        "clean": [{"model": "m", "protection": level, **right} for level in range(4)],
+    }
+    table = attack_table(results, "m")
+    assert len(table) == 4
+    assert table[0]["No protection"] == "+35 (-5 to +60)"
+    assert clean_table(results, "m")[0]["With the detector"] == "92% (80% to 100%)"

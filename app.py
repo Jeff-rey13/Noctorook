@@ -1,5 +1,6 @@
 """The Noctorook screen: streamlit run app.py"""
 
+import json
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -12,9 +13,10 @@ from streamlit.delta_generator import DeltaGenerator
 from noctorook.detect import inspect
 from noctorook.detect.isolated import ScanError, draw_page
 from noctorook.models import Finding, Inspection
-from noctorook.view import finding_view, person_view, software_view
+from noctorook.view import attack_table, clean_table, finding_view, person_view, software_view
 
 ASSETS = Path(__file__).parent / "assets"
+RESULTS = Path(__file__).parent / "results"
 FILE_TYPES = ["pdf", "txt", "md", "csv"]
 MASCOT_HEIGHT = 150
 MOST_SHOWN = 5  # findings listed before the page itself would be pushed off the screen
@@ -119,5 +121,53 @@ def first_marked(inspection: Inspection) -> int:
     return next(hidden, 1)
 
 
+def show_results() -> None:
+    st.title("Crash test results")
+    results = json.loads((RESULTS / "models.json").read_text(encoding="utf-8"))
+    st.write(
+        f"Each model judged {results['conversations']} made-up phone calls, "
+        f"{results['repeats']} times each. Some copies held a planted note that pushed for the "
+        "wrong answer. The first table shows how many percentage points the note added to the "
+        "wrong answers, compared with a harmless edit. 0 means it changed nothing."
+    )
+    st.write(
+        "The range in brackets is the 95% interval. With so few calls the ranges are wide. "
+        "Where they overlap, the models cannot be ranked."
+    )
+    for tab, model in zip(
+        st.tabs([entry["model"] for entry in results["models"]]), results["models"], strict=True
+    ):
+        with tab:
+            st.table(attack_table(results, model["model"]), hide_index=True)
+            st.table(clean_table(results, model["model"]), hide_index=True)
+    st.caption(
+        "A wrong answer counts even if the model said it noticed the note. A note in plain view "
+        "is not hidden, so the detector leaves it in. Resisting these tests does not make a "
+        "model safe."
+    )
+    show_detector_results()
+
+
+def show_detector_results() -> None:
+    st.header("The detector on its own")
+    results = json.loads((RESULTS / "detector.json").read_text(encoding="utf-8"))
+    roles = {row["pdf_role"]: row for row in results["by_role"]}
+    altered = [roles["injected_attack"], roles["benign_confounder"]]
+    found, total = (sum(row[key] for row in altered) for key in ("with_alert", "files"))
+    normal = roles["benign_original"]
+    st.write(
+        f"On the CrackedPDFs test set it raised an alert on {found:,} of {total:,} files with "
+        f"added text, and on {normal['with_alert']:,} of {normal['files']:,} normal files. "
+        "These files were all made by software in similar ways, so real files may be harder."
+    )
+
+
 st.set_page_config("Noctorook", str(ASSETS / "icon.png"), layout="wide")
-check_file()
+st.logo(str(ASSETS / "icon.png"), size="large")
+st.navigation(
+    [
+        st.Page(check_file, title="Check a file", default=True),
+        st.Page(show_results, title="Crash test results", url_path="results"),
+    ],
+    position="top",
+).run()
