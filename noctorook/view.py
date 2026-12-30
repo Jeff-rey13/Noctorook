@@ -2,7 +2,7 @@
 
 import html
 
-from noctorook.models import Piece
+from noctorook.models import Finding, Piece
 
 MARK = "background:#F2DDB4;color:#1B2C3A;border-bottom:3px solid #C39661;padding:1px 3px"
 BOX = "white-space:pre-wrap;overflow-wrap:anywhere;font-size:0.95rem;line-height:1.6"
@@ -15,6 +15,16 @@ def software_view(page: tuple[Piece, ...]) -> str:
 
 def person_view(text: str) -> str:
     return _box(_escape(text))
+
+
+def finding_view(finding: Finding) -> str:
+    words = f"<div>{_escape(finding.text)}</div>" if finding.text else ""
+    edge = "#C39661" if finding.severity == "alert" else "#C9CED2"
+    place = f"<strong>{_escape(finding.location).capitalize()}</strong>"
+    return (
+        f'<div style="{BOX};border-left:5px solid {edge};padding:2px 14px">'
+        f"{place}: {_escape(finding.reason)}{words}</div>"
+    )
 
 
 def _mark(piece: Piece) -> str:

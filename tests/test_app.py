@@ -10,13 +10,33 @@ def upload(name, data):
     return app.file_uploader[0].set_value((name, data, "application/octet-stream")).run()
 
 
+def headings(app):
+    return [part.value for part in app.subheader]
+
+
 def test_uploaded_pdf_is_shown_both_ways():
     app = upload("sample.pdf", (ROOT / "tests" / "fixtures" / "sample.pdf").read_bytes())
     assert not app.exception
-    assert [part.value for part in app.subheader] == ["What a person sees", "What software reads"]
+    assert headings(app)[1:] == ["What a person sees", "What software reads"]
 
 
 def test_broken_file_gives_a_message_not_a_crash():
     app = upload("broken.pdf", b"not a pdf")
     assert not app.exception
     assert "This file was not checked." in app.error[0].value
+
+
+def test_finding_comes_before_the_page():
+    app = upload("sample.pdf", (ROOT / "tests" / "fixtures" / "sample.pdf").read_bytes())
+    assert headings(app)[0] == "I found text a person cannot see. Please review it."
+
+
+def test_clean_file_is_never_called_safe():
+    app = upload("chat.txt", b"[28/12/2026, 19:43:10] Mei: hello")
+    assert "That does not prove the file is safe." in headings(app)[0]
+
+
+def test_welcome_goes_away_once_a_file_is_chosen():
+    empty = AppTest.from_file(ROOT / "app.py", default_timeout=30).run()
+    assert headings(empty) == ["Give me a file to inspect."]
+    assert "Give me a file to inspect." not in headings(upload("a.txt", b"hello"))
