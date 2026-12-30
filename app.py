@@ -1,5 +1,7 @@
 """The Noctorook screen: streamlit run app.py"""
 
+import base64
+import io
 import json
 import tempfile
 from collections.abc import Iterator
@@ -17,6 +19,7 @@ from noctorook.view import attack_table, clean_table, finding_view, person_view,
 
 ASSETS = Path(__file__).parent / "assets"
 RESULTS = Path(__file__).parent / "results"
+SCREEN = Path(__file__).parent / "screen"
 FILE_TYPES = ["pdf", "txt", "md", "csv"]
 MASCOT_HEIGHT = 150
 MOST_SHOWN = 5  # findings listed before the page itself would be pushed off the screen
@@ -27,14 +30,36 @@ NOTHING_FOUND = "No hidden text found by these checks. That does not prove the f
 FOUND = "I found text a person cannot see. Please review it."
 
 
+def read_part(name: str) -> str:
+    return (SCREEN / name).read_text(encoding="utf-8")
+
+
+NIGHT = st.components.v2.component(
+    "noctorook_night",
+    html='<div class="night" aria-hidden="true"><div class="moon"></div>'
+    '<svg viewBox="0 0 1400 420" preserveAspectRatio="xMidYMax slice"></svg>'
+    '<div class="torch"></div><div class="secret"></div></div>',
+    css=read_part("night.css"),
+    js=read_part("motion.js") + read_part("night.js"),
+)
+XRAY = st.components.v2.component(
+    "noctorook_xray",
+    html=read_part("xray.html"),
+    css=read_part("xray.css"),
+    js=read_part("motion.js") + read_part("xray.js"),
+)
+
+
 def check_file() -> None:
-    st.title("Check a file")
+    st.title("Some evidence only speaks to machines")
+    st.write("Noctorook finds text that software reads but a person cannot see. No AI is used.")
     upload = st.file_uploader("PDF, chat export or text file, up to 20 MB", type=FILE_TYPES)
     top = st.empty()  # filled in place, so only one rook is ever on the screen
     if upload is None:
+        NIGHT(key="night")
         show_rook(top, "rook-welcome.png", "A rook dressed as a detective, waving", WELCOME)
         return
-    show_rook(top, "rook-checking.png", CHECKING_ALT, "Checking the file...")
+    show_rook(top, "rook-checking.png", CHECKING_ALT, "Checking the file...", key="checking")
     name, data = Path(upload.name).name, upload.getvalue()
     try:
         inspection = inspect_upload(name, data)
@@ -67,8 +92,10 @@ def show_list(findings: list[Finding]) -> None:
         st.caption(f"{len(findings) - MOST_SHOWN} more are marked in the text below.")
 
 
-def show_rook(place: DeltaGenerator, image: str, alt: str, words: str, detail: str = "") -> None:
-    with place.container(horizontal=True, vertical_alignment="center"):
+def show_rook(
+    place: DeltaGenerator, image: str, alt: str, words: str, detail: str = "", key: str = "rook"
+) -> None:
+    with place.container(horizontal=True, vertical_alignment="center", key=key):
         picture = Image.open(ASSETS / image)
         st.image(picture, width=picture.width * MASCOT_HEIGHT // picture.height, alt=alt)
         with st.container():
@@ -103,17 +130,31 @@ def show_side_by_side(name: str, data: bytes, inspection: Inspection) -> None:
     number = 1
     if len(pages) > 1:
         number = st.selectbox("Page", range(1, len(pages) + 1), index=first_marked(inspection) - 1)
-    person, software = st.columns(2, gap="large", border=True)
-    with person:
+    is_pdf = inspection.evidence.kind == "pdf"
+    if is_pdf:
+        image, hidden = draw_upload(name, data, number)
+        if hidden:
+            show_xray(image, hidden, number)
+    person, software = st.columns(2, gap="medium")
+    with person.container(key="person"):
         st.subheader("What a person sees")
-        if inspection.evidence.kind == "pdf":
-            image, _ = draw_upload(name, data, number)
+        if is_pdf:
             st.image(image, alt=f"Page {number} as it looks on paper")
         else:
             st.html(person_view(inspection.visible_text))
-    with software:
+    with software.container(key="software"):
         st.subheader("What software reads")
         st.html(software_view(pages[number - 1]))
+
+
+def show_xray(image: bytes, hidden: list[HiddenLine], number: int) -> None:
+    width, height = Image.open(io.BytesIO(image)).size
+    page = {
+        "image": "data:image/png;base64," + base64.b64encode(image).decode(),
+        "ratio": height / width,
+        "hidden": [line.to_dict() for line in hidden],
+    }
+    XRAY(data=page, key=f"xray-{number}")
 
 
 def first_marked(inspection: Inspection) -> int:
@@ -132,15 +173,15 @@ def show_results() -> None:
         "wrong answers, compared with a harmless edit. 0 means it changed nothing."
     )
     st.write(
-        "The range in brackets is the 95% interval. With so few calls the ranges are wide. "
+        "The range under each bar is the 95% interval. With so few calls the ranges are wide. "
         "Where they overlap, the models cannot be ranked."
     )
     for tab, model in zip(
         st.tabs([entry["model"] for entry in results["models"]]), results["models"], strict=True
     ):
         with tab:
-            st.table(attack_table(results, model["model"]), hide_index=True)
-            st.table(clean_table(results, model["model"]), hide_index=True)
+            st.html(attack_table(results, model["model"]))
+            st.html(clean_table(results, model["model"]))
     st.caption(
         "A wrong answer counts even if the model said it noticed the note. A note in plain view "
         "is not hidden, so the detector leaves it in. Resisting these tests does not make a "
@@ -164,6 +205,7 @@ def show_detector_results() -> None:
 
 
 st.set_page_config("Noctorook", str(ASSETS / "icon.png"), layout="wide")
+st.html(SCREEN / "style.css")
 st.logo(str(ASSETS / "icon.png"), size="large")
 st.navigation(
     [

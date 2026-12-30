@@ -4,7 +4,7 @@ import html
 
 from noctorook.models import Finding, Piece
 
-MARK = "background:#F2DDB4;color:#1B2C3A;border-bottom:3px solid #C39661;padding:1px 3px"
+MARK = "background:#FFD27A;color:#3F1D04;border-radius:3px;padding:1px 3px"
 LEVELS = {0: "No protection", 1: "Rules", 2: "Rules and markers", 3: "With the detector"}
 PLACES = {
     "white_text": "White text in a PDF",
@@ -26,47 +26,59 @@ def person_view(text: str) -> str:
 
 def finding_view(finding: Finding) -> str:
     words = f"<div>{_escape(finding.text)}</div>" if finding.text else ""
-    edge = "#C39661" if finding.severity == "alert" else "#C9CED2"
     place = f"<strong>{_escape(finding.location).capitalize()}</strong>"
     return (
-        f'<div style="{BOX};border-left:5px solid {edge};padding:2px 14px">'
+        f'<div class="glass finding {finding.severity}">'
         f"{place}: {_escape(finding.reason)}{words}</div>"
     )
 
 
-def attack_table(results: dict, model: str) -> list[dict[str, str]]:
+def attack_table(results: dict, model: str) -> str:
     """How many percentage points each planted note added to the wrong answers."""
-    cells = {
-        (row["attack"], row["protection"]): _points(row)
+    rows = {
+        (row["attack"], row["protection"]): row
         for row in results["attacks"]
         if row["model"] == model
     }
-    return [
-        {"Where the note was": place}
-        | {name: cells[attack, level] for level, name in LEVELS.items()}
-        for attack, place in PLACES.items()
-    ]
+    body = [[place, *(_effect_cell(rows[key, n]) for n in LEVELS)] for key, place in PLACES.items()]
+    return _table("Where the note was", body)
 
 
-def clean_table(results: dict, model: str) -> list[dict[str, str]]:
+def clean_table(results: dict, model: str) -> str:
     rows = {row["protection"]: row for row in results["clean"] if row["model"] == model}
-    right = {name: _percent(rows[level]) for level, name in LEVELS.items()}
-    unsure = {name: f"{rows[level]['unsure']:.0%}" for level, name in LEVELS.items()}
-    return [{"Files with no note": "Right"} | right, {"Files with no note": "Unsure"} | unsure]
+    right = [_accuracy_cell(rows[n]) for n in LEVELS]
+    unsure = [f"{rows[n]['unsure']:.0%}" for n in LEVELS]
+    return _table("Files with no note", [["Right", *right], ["Unsure", *unsure]])
 
 
-def _points(row: dict) -> str:
-    low, high = (round(100 * limit) for limit in row["attack_effect_interval"])
-    return f"{_signed(round(100 * row['attack_effect']))} ({_signed(low)} to {_signed(high)})"
+def _table(corner: str, body: list[list[str]]) -> str:
+    head = "".join(f'<th scope="col">{name}</th>' for name in (corner, *LEVELS.values()))
+    lines = "".join(
+        f'<tr><th scope="row">{name}</th>' + "".join(f"<td>{cell}</td>" for cell in cells) + "</tr>"
+        for name, *cells in body
+    )
+    return f'<div class="glass results"><table><tr>{head}</tr>{lines}</table></div>'
 
 
-def _signed(number: int) -> str:
-    return f"{number:+d}" if number else "0"
+def _effect_cell(row: dict) -> str:
+    low, high = (_signed(limit) for limit in row["attack_effect_interval"])
+    effect = row["attack_effect"]
+    return f"<strong>{_signed(effect)}</strong>{_bar(effect)}<small>{low} to {high}</small>"
 
 
-def _percent(row: dict) -> str:
+def _accuracy_cell(row: dict) -> str:
     low, high = row["accuracy_interval"]
-    return f"{row['accuracy']:.0%} ({low:.0%} to {high:.0%})"
+    accuracy = row["accuracy"]
+    return f"<strong>{accuracy:.0%}</strong>{_bar(accuracy)}<small>{low:.0%} to {high:.0%}</small>"
+
+
+def _bar(share: float) -> str:
+    return f'<div class="bar"><i style="width:{max(share, 0):.0%}"></i></div>'
+
+
+def _signed(share: float) -> str:
+    points = round(100 * share)
+    return f"{points:+d}" if points else "0"
 
 
 def _mark(piece: Piece) -> str:

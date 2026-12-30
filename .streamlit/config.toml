@@ -1,8 +1,9 @@
 [theme]
-base = "light"
+base = "dark"
 primaryColor = "#C39661"
-textColor = "#1B2C3A"
-secondaryBackgroundColor = "#F8EFDC"
+backgroundColor = "#13222F"
+secondaryBackgroundColor = "#1B2C3A"
+textColor = "#F7F3EA"
 
 [server]
 address = "localhost"  # evidence stays on this computer

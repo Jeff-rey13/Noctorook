@@ -49,4 +49,3 @@ def test_results_page_shows_every_model_without_ranking_them():
     models = json.loads((ROOT / "results" / "models.json").read_text(encoding="utf-8"))["models"]
     assert not app.exception
     assert [tab.label for tab in app.tabs] == [entry["model"] for entry in models]
-    assert len(app.table) == 2 * len(models)

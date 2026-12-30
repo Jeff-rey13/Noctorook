@@ -1,0 +1,36 @@
+:host, .xray { font: 16px/1.5 "Source Sans", "Segoe UI", sans-serif; color: #f7f3ea; }
+.modes { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  width: fit-content; max-width: 100%; padding: 6px; border-radius: 18px;
+  background: linear-gradient(135deg, #ffffff38, #ffffff12 45%, #ffffff1f);
+  border: 1px solid #ffffff4d; box-shadow: inset 0 1px 0 #ffffff80, 0 18px 40px #0006;
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.pill { position: absolute; left: 0; top: 0; border-radius: 13px; background: #f2ddb4; }
+button { position: relative; font: inherit; color: #fff; background: none; border: 0; min-height: 44px;
+  padding: 8px 18px; border-radius: 13px; cursor: pointer; transition: color 0.3s; }
+button[aria-pressed="true"] { color: #1b2c3a; }
+:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
+label { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 12px; }
+input { accent-color: #c39661; width: 170px; }
+.hint { margin: 12px 0 0; color: #e3eaef; }
+.stage { display: grid; justify-items: center; padding: 26px 0 40px; perspective: 1500px; overflow: hidden; }
+.sheet { position: relative; width: min(560px, 100%); transform-style: preserve-3d;
+  transform: rotateX(calc(var(--lift, 0) * 44deg)) rotateZ(calc(var(--lift, 0) * -20deg))
+    scale(calc(1 - var(--lift, 0) * 0.2)); }
+.sheet > img { display: block; width: 100%; box-shadow: 0 26px 60px #0008; }
+.film { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
+  background: linear-gradient(125deg, #fff4, #ffd27a26 40%, #fff2); outline: 1.5px solid #ffe6b3cc;
+  transform: translateZ(calc(var(--lift, 0) * 150px)); }
+rect { fill: #ffd27a; }
+.off rect { stroke: #8a3d12; stroke-width: 3; stroke-dasharray: 10 6; }
+text { fill: #3f1d04; font-family: Arial, sans-serif; }
+.lens .sheet { cursor: none; touch-action: pan-y; }
+.lens .film, .stage:not(.lens) .zoom, .stage:not(.lens) .ring { display: none; }
+.zoom { position: absolute; inset: 0; transform: scale(1.7); transform-origin: var(--x) var(--y);
+  clip-path: circle(58px at var(--x) var(--y)); pointer-events: none; }
+.zoom img { display: block; width: 100%; }
+.zoom svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ring { position: absolute; left: var(--x); top: var(--y); width: 206px; height: 206px; margin: -103px;
+  box-sizing: border-box; border: 9px solid #66727c; border-radius: 50%; pointer-events: none;
+  box-shadow: inset 0 0 0 2px #dfe7ec, inset 14px 14px 26px #ffffff70, 0 18px 34px #0008; }
+.ring::after { content: ""; position: absolute; width: 22px; height: 96px; border-radius: 11px;
+  background: #c39661; left: 164px; top: 154px; transform: rotate(-45deg); transform-origin: 50% 0; }

@@ -83,6 +83,6 @@ def test_result_tables_show_points_with_their_interval():
         "clean": [{"model": "m", "protection": level, **right} for level in range(4)],
     }
     table = attack_table(results, "m")
-    assert len(table) == 4
-    assert table[0]["No protection"] == "+35 (-5 to +60)"
-    assert clean_table(results, "m")[0]["With the detector"] == "92% (80% to 100%)"
+    assert table.count("<strong>+35</strong>") == 16
+    assert "<small>-5 to +60</small>" in table
+    assert "<strong>92%</strong>" in clean_table(results, "m")
