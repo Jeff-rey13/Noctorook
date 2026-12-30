@@ -41,7 +41,8 @@ def _report(path: Path) -> int:
 
 def _show(finding: Finding) -> None:
     print(f"  {finding.severity.upper()}  {finding.location}: {finding.reason}")
-    print(f"         {_printable(finding.text)}")
+    if finding.text:
+        print(f"         {_printable(finding.text)}")
 
 
 def _printable(text: str) -> str:

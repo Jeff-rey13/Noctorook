@@ -18,10 +18,12 @@ from noctorook.models import Finding
 
 RENDER_SCALE = 2  # 144 dpi, 1x loses thin strokes on 6pt text
 MIN_CONTRAST = 24  # out of 255, below this it reads as blank paper
+SCAN_COVER = 0.5  # share of the page a picture fills before we call it a scan
 MIN_RUN = 4  # shorter runs are nearly always kerning noise
 TINY_PT = 3.0
 
 INVISIBLE = "text that does not show on the page"
+OVER_PICTURE = f"{INVISIBLE}. It lies over a picture, so it may be the search layer of a scan"
 TINY = f"text smaller than {TINY_PT:g} points"
 
 Box = tuple[float, float, float, float]
@@ -42,14 +44,34 @@ def check_pages(document: pdfium.PdfDocument) -> tuple[list[Finding], list[str]]
         textpage = page.get_textpage()
         chars = _read_chars(textpage)
         runs = _find_hidden(page, chars)
+        scans = _large_pictures(page) if runs else []
         for reason, start, stop in runs:
             text = _join(chars[start:stop]).strip()
+            if reason == INVISIBLE and _is_over_any(scans, chars[start:stop]):
+                reason = OVER_PICTURE
             findings.append(Finding(f"page {number}", reason, "alert", text))
         if runs:
             visible.append(_without(chars, runs))
         else:
             visible.append(textpage.get_text_range().replace("\r\n", "\n"))
     return findings, visible
+
+
+def _large_pictures(page: pdfium.PdfPage) -> list[Box]:
+    # Inside a form the bounds are in other coordinates, so only look at the page itself.
+    pictures = page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE], max_depth=1)
+    left, bottom, right, top = page.get_bbox()
+    smallest = SCAN_COVER * (right - left) * (top - bottom)
+    boxes = [picture.get_bounds() for picture in pictures]
+    return [box for box in boxes if (box[2] - box[0]) * (box[3] - box[1]) >= smallest]
+
+
+def _is_over_any(pictures: list[Box], chars: list[Char]) -> bool:
+    left, bottom, right, top = _bounds([char for char in chars if not char.text.isspace()])
+    return any(
+        box[0] <= left and box[1] <= bottom and right <= box[2] and top <= box[3]
+        for box in pictures
+    )
 
 
 def _join(chars: list[Char]) -> str:

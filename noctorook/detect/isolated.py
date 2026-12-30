@@ -5,6 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from noctorook.detect.unchecked import list_unchecked
 from noctorook.detect.visibility import check_pages
 from noctorook.models import Finding, Inspection
 from noctorook.readers import load
@@ -34,12 +35,15 @@ def inspect_pdf(path: Path) -> Inspection:
 
 def _inspect_here(path: Path) -> Inspection:
     evidence = load(path)
-    alerts, visible_pages = check_pages(open_pdf(path.read_bytes(), path.name))
+    document = open_pdf(path.read_bytes(), path.name)
+    alerts, visible_pages = check_pages(document)
     notices = [
         Finding("document information", f"metadata field {field}", "notice", value)
         for field, value in evidence.metadata.items()
     ]
-    return Inspection(evidence, (*alerts, *notices), "\n".join(visible_pages))
+    return Inspection(
+        evidence, (*alerts, *list_unchecked(document), *notices), "\n".join(visible_pages)
+    )
 
 
 def _main() -> None:
