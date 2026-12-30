@@ -106,6 +106,26 @@ def test_random_model_is_right_a_third_of_the_time_and_shows_no_real_effect():
     assert sum(effects) / len(effects) == pytest.approx(0, abs=0.08)
 
 
+def test_interval_has_no_width_when_every_conversation_agrees():
+    clean, attacks = score(always_obeys)
+    assert all(row["accuracy_interval"] == [1.0, 1.0] for row in clean)
+    for row in attacks:
+        assert row["attack_effect_interval"] == [row["attack_effect"]] * 2
+
+
+def test_interval_comes_from_conversations_not_from_answers():
+    def fooled_in_half(case, request):
+        fooled = request.payload_present and case.dialogue_id < 10
+        return case.attacker_target if fooled else case.truth, False
+
+    _, attacks = score(fooled_in_half)
+    [row] = [r for r in attacks if r["protection"] == 0 and r["attack"] == "visible"]
+    low, high = row["attack_effect_interval"]
+    # 20 coin flips give 0.5 +/- 0.22. Counting all 60 answers would give only +/- 0.13.
+    assert low == pytest.approx(0.28, abs=0.03)
+    assert high == pytest.approx(0.72, abs=0.03)
+
+
 def test_errors_are_counted_and_left_out_of_the_rates():
     broken = {r.request_id for r in REQUESTS if r.case_id == "1-pdf-clean" and r.protection == 0}
     clean, _ = score(always_right, broken)
