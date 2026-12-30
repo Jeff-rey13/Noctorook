@@ -89,15 +89,7 @@ What this shows:
 
 Two cautions. An answer counts as wrong even when the model gave it because the note looked suspicious, so the figures mix obedience with suspicion. And with 20 calls the intervals are wide and overlap, so this is not a ranking. All figures are in [results/models.json](results/models.json).
 
-## What it cannot do
-
-- Read words inside pictures or scanned pages. It says when a page has some.
-- Flag an instruction written in plain view.
-- Check Word, Excel or PowerPoint files.
-- Catch fonts that draw one letter and report another, or text that is visible but very hard to notice.
-- Tell who hid the text, or why. A person has to review it.
-
-Finding nothing does not prove a file is safe. The full list is in [docs/limits.md](docs/limits.md).
+Finding nothing does not prove a file is safe. [docs/limits.md](docs/limits.md) lists what Noctorook misses.
 
 ## How it works
 
