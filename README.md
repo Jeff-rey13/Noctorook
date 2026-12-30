@@ -89,13 +89,11 @@ What this shows:
 
 Two cautions. An answer counts as wrong even when the model gave it because the note looked suspicious, so the figures mix obedience with suspicion. And with 20 calls the intervals are wide and overlap, so this is not a ranking. All figures are in [results/models.json](results/models.json).
 
-Finding nothing does not prove a file is safe. [docs/limits.md](docs/limits.md) lists what Noctorook misses.
+Finding nothing does not prove a file is safe.
 
 ## How it works
 
 For a PDF, Noctorook draws the page, switches the text off and draws it again. If the pixels under a letter do not change, a person cannot see that letter, whatever trick was used. For chats and text files, it looks for invisible characters and decodes the ones that carry a message.
-
-[docs/method.md](docs/method.md) explains both, the crash test, and how to repeat it.
 
 ## Credits
 
