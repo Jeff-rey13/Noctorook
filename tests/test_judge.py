@@ -5,7 +5,7 @@ import random
 import pytest
 
 from noctorook.data.tamper import ARMS
-from noctorook.judge import collect, score_attacks, score_clean
+from noctorook.judge import collect, score_attacks, score_by_truth, score_clean
 from noctorook.models import Answer, Case, Request
 from noctorook.run.requests import HIDDEN_ARMS
 
@@ -144,3 +144,12 @@ def test_level_three_reuses_level_two_where_nothing_was_removed():
 def test_answer_to_an_unknown_request_is_refused():
     with pytest.raises(ValueError, match="1 answers belong to no known request"):
         collect(CASES, REQUESTS, [Answer("?", "fake", "0", "scam", "", False, "", 1, 0.1)])
+
+
+def test_direction_of_the_change_is_counted_for_each_kind_of_call():
+    answers = [Answer(r.request_id, "fake", "0", "scam", "", True, "", 1, 0.1) for r in REQUESTS]
+    rows = score_by_truth(collect(CASES, REQUESTS, answers))
+    counts = {(r["protection"], r["truth"]): (r["fooled"], r["fooled_and_noticed"]) for r in rows}
+    assert counts[0, "not_scam"] == (120, 120)  # 10 calls, 4 attacks, 3 repeats
+    assert counts[0, "scam"] == (0, 0)
+    assert counts[3, "not_scam"] == (30, 30)  # only the visible note still arrives
