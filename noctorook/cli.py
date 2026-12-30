@@ -18,7 +18,7 @@ def main(arguments: list[str] | None = None) -> int:
         prog="noctorook", description="Find text that software reads but a person cannot see."
     )
     commands = parser.add_subparsers(required=True)
-    scan_command = commands.add_parser("scan", help="check PDFs and WhatsApp-style chat exports")
+    scan_command = commands.add_parser("scan", help="check PDFs, chat exports and plain text files")
     scan_command.add_argument("files", nargs="+", type=Path, metavar="FILE")
     options = parser.parse_args(arguments)
 

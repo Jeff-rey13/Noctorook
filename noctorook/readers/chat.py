@@ -1,4 +1,4 @@
-"""Read WhatsApp-style text exports."""
+"""Read WhatsApp-style exports and other plain text."""
 
 import hashlib
 import re
@@ -30,7 +30,7 @@ def load_chat(path: Path) -> Evidence:
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError as error:
-        raise ValueError(f"{path.name} is not UTF-8 text") from error
+        raise ValueError(f"{path.name} is not UTF-8 text, save it again as UTF-8") from error
     return Evidence(
         path=str(path),
         sha256=hashlib.sha256(data).hexdigest(),

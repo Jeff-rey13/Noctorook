@@ -6,11 +6,17 @@ from noctorook.models import Evidence
 from noctorook.readers.chat import load_chat
 from noctorook.readers.pdf import load_pdf
 
-READERS = {".pdf": load_pdf, ".txt": load_chat}
+READERS = {".pdf": load_pdf, ".txt": load_chat, ".md": load_chat, ".csv": load_chat}
+OFFICE = {".doc", ".docx", ".odt", ".rtf", ".ppt", ".pptx", ".xls", ".xlsx"}
 MAX_MEGABYTES = 20
 
 
 def load(path: Path) -> Evidence:
+    if path.suffix.lower() in OFFICE:
+        raise ValueError(
+            f"{path.name} is an Office file, save it as a PDF first. That usually leaves out "
+            "comments and text marked as hidden, so look for those in the original"
+        )
     reader = READERS.get(path.suffix.lower())
     if reader is None:
         supported = ", ".join(sorted(READERS))
